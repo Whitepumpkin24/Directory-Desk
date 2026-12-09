@@ -1,0 +1,23 @@
+# Installer output
+/dist/
+/Output/
+*.exe
+
+# Onboarding lists, reports, and local logs
+*.[cC][sS][vV]
+*.[tT][sS][vV]
+*.[xX][lL][sS]*
+*.log
+/exports/
+/reports/
+
+# Local credentials and editor settings
+.env
+.env.*
+*.pfx
+*.p12
+*.key
+/.vscode/
+/.idea/
+Thumbs.db
+Desktop.ini
