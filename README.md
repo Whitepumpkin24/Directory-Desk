@@ -46,7 +46,7 @@ Only `FirstName` and `LastName` are required. A blank `TargetOU` uses the select
 
 ## Build the installer
 
-Open `AD-Onboarding.iss` in Inno Setup 6 or later and choose **Build → Compile**. Version 1.0.0 builds to `dist/Directory-Desk-Setup-1.0.0.exe`. Update `AppVersion` in the installer script before building a new release. Upload the installer executable as a GitHub Release asset.
+Open `AD-Onboarding.iss` in Inno Setup 6 or later and choose **Build → Compile**. Version 1.0.1 builds to `dist/Directory-Desk-Setup-1.0.1.exe`. Update `AppVersion` in the installer script before building a new release. Upload the installer executable as a GitHub Release asset.
 
 ## Run the offline self-test
 

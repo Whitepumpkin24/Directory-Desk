@@ -1,6 +1,6 @@
 ; Directory Desk installer for Inno Setup 6 or later.
 #define AppName "Directory Desk"
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 #define AppPublisher "Whitepumpkin24"
 #define AppLauncher "AD-Onboarding.bat"
 #define AppIcon "DirectoryDesk.ico"
