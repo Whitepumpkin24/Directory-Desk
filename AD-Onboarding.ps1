@@ -11,8 +11,8 @@
     Example: Harold,Clyde,hclyde,IT,"OU=New Hires,DC=example,DC=com"
     Username, Department and TargetOU are optional. Blank usernames stay
     blank until you click Generate Usernames. The tool uses the first letter
-    of the first name, up to the last four letters of the surname and the first
-    free suffix from 001 through 999 (for example, hlyde001).
+    of the first name, up to the last four letters of the surname and a
+    random available suffix from 001 through 999 (for example, hlyde023).
     Edit a username in the preview, or clear it and click Generate Usernames again.
     A blank TargetOU uses the GUI's
     default OU. Open the Default OU dropdown to load available OUs, or use
@@ -42,8 +42,9 @@
     password is set. Users must change it at first sign-in. Initials mode
     uses uppercase initials followed by passwordpassword1. The enable checkbox
     controls activation for either password mode.
-    Temporary passwords are held in the current session, outside the CSV and
-    result export. Close the GUI when you finish handling the passwords.
+    View Passwords shows temporary passwords for the current preview batch.
+    Clearing the preview, importing a new CSV, or closing the GUI clears
+    the list. CSV result and audit exports omit temporary passwords.
 .EXAMPLE
     powershell.exe -NoProfile -STA -File .\AD-Onboarding.ps1
 .EXAMPLE
@@ -147,13 +148,22 @@ function Get-UsernameStem {
 function Get-AvailableUsername {
     param([string]$Stem, [hashtable]$Reserved, [hashtable]$DirectoryNames)
 
-    for ($number = 1; $number -le 999; $number++) {
-        $candidate = $Stem + $number.ToString('D3', [Globalization.CultureInfo]::InvariantCulture)
-        if (-not $Reserved.ContainsKey($candidate) -and -not $DirectoryNames.ContainsKey($candidate)) {
-            return $candidate
-        }
+    $number = Get-Random -Minimum 1 -Maximum 1000
+    $culture = [Globalization.CultureInfo]::InvariantCulture
+    $candidate = $Stem + $number.ToString('D3', $culture)
+    if (-not $Reserved.ContainsKey($candidate) -and -not $DirectoryNames.ContainsKey($candidate)) {
+        return $candidate
     }
-    return ''
+
+    # After a collision, sample the remaining names so one free suffix is enough.
+    $available = @(for ($number = 1; $number -le 999; $number++) {
+        $candidate = $Stem + $number.ToString('D3', $culture)
+        if (-not $Reserved.ContainsKey($candidate) -and -not $DirectoryNames.ContainsKey($candidate)) {
+            $candidate
+        }
+    })
+    if ($available.Count -eq 0) { return '' }
+    return Get-Random -InputObject $available
 }
 
 function New-TemporaryPassword {
@@ -203,9 +213,25 @@ if ($SelfTest) {
     if ((Get-UsernameStem 'Harold' 'Clyde') -cne 'hlyde' -or (Get-UsernameStem 'Éva' 'Li') -cne 'eli') {
         throw 'Username stem test failed.'
     }
-    if ((Get-AvailableUsername 'hlyde' @{} @{}) -cne 'hlyde001' -or
-            (Get-AvailableUsername 'hlyde' @{hlyde002 = $true} @{hlyde001 = $true}) -cne 'hlyde003') {
+    $generatedNames = @(1..12 | ForEach-Object { Get-AvailableUsername 'hlyde' @{} @{} })
+    if (($generatedNames -cnotmatch '^hlyde(?!000)[0-9]{3}$').Count -or
+            @($generatedNames | Select-Object -Unique).Count -lt 2) {
+        throw 'Random username suffix test failed.'
+    }
+    $reservedNames = @{}
+    $directoryNames = @{}
+    for ($number = 1; $number -le 999; $number++) {
+        if ($number -eq 23) { continue }
+        $candidate = 'hlyde{0:D3}' -f $number
+        if ($number -le 500) { $reservedNames[$candidate] = $true }
+        else { $directoryNames[$candidate] = $true }
+    }
+    if ((Get-AvailableUsername 'hlyde' $reservedNames $directoryNames) -cne 'hlyde023') {
         throw 'Username collision test failed.'
+    }
+    $directoryNames['hlyde023'] = $true
+    if ((Get-AvailableUsername 'hlyde' $reservedNames $directoryNames) -cne '') {
+        throw 'Username suffix exhaustion test failed.'
     }
     Write-Output 'Self-test passed. No AD connection was used.'
     return
@@ -813,9 +839,9 @@ function Show-AboutDialog {
     $panel = New-Object Windows.Controls.StackPanel
     $topics = [ordered]@{
         'Windows account' = $operator
-        'Import and review' = 'Import a CSV and choose a target OU. Generate Usernames fills blank cells using the first available three-digit suffix. Use the batch filter and apply an OU to checked rows as needed. Validate, then review the grouped creation plan.'
+        'Import and review' = 'Import a CSV and choose a target OU. Generate Usernames fills blank cells using a random available three-digit suffix. Use the batch filter and apply an OU to checked rows as needed. Validate, then review the grouped creation plan.'
         'Active Directory permissions' = 'Directory Desk uses your Windows account and the RSAT ActiveDirectory module. It needs AD read access and delegated rights in the destination OU to create users, set temporary passwords, require a password change, and enable accounts.'
-        'Temporary passwords' = 'View Passwords shows the temporary credentials created in this session. Users must change their password at first sign-in.'
+        'Temporary passwords' = 'View Passwords shows temporary credentials for the current batch. Clearing the preview or importing a new CSV clears the list. Users must change their password at first sign-in.'
         'Audit' = 'Export Audit saves who ran each batch, when it ran, and the outcome for each row. Export it before closing Directory Desk if you need to keep it.'
     }
     foreach ($topic in $topics.Keys) {
@@ -890,8 +916,8 @@ $form = New-DeskWindow @'
         <WrapPanel Grid.Row="2" Margin="0,0,0,5">
             <Button x:Name="ImportCsv" Content="Import CSV" ToolTip="Load a CSV into the preview and check the batch." Style="{DynamicResource PrimaryButton}"/>
             <Button x:Name="SaveTemplate" Content="Download CSV Template" ToolTip="Save a blank CSV with the supported column headers." Style="{DynamicResource DeskButton}"/>
-            <Button x:Name="Generate" Content="Generate Usernames" ToolTip="Fill blank usernames using the first free suffix." Style="{DynamicResource DeskButton}"/>
-            <Button x:Name="ClearPreview" Content="Clear Preview" ToolTip="Clear the loaded rows and unsaved preview edits." Style="{DynamicResource DeskButton}"/>
+            <Button x:Name="Generate" Content="Generate Usernames" ToolTip="Fill blank usernames using a random available suffix from 001 to 999." Style="{DynamicResource DeskButton}"/>
+            <Button x:Name="ClearPreview" Content="Clear Preview" ToolTip="Clear the loaded rows, unsaved edits, and temporary password list." Style="{DynamicResource DeskButton}"/>
             <Button x:Name="CheckAll" Content="Check all" ToolTip="Check the Create box for every editable row." Style="{DynamicResource DeskButton}"/>
             <Button x:Name="UncheckAll" Content="Uncheck all" ToolTip="Clear the Create box for every editable row." Style="{DynamicResource DeskButton}"/>
         </WrapPanel>
@@ -950,7 +976,7 @@ $form = New-DeskWindow @'
             <WrapPanel>
                 <Button x:Name="Validate" Content="Validate" ToolTip="Check usernames and destination OUs." Style="{DynamicResource DeskButton}"/>
                 <Button x:Name="Create" Content="Create Accounts" ToolTip="Confirm creation of checked, ready rows." Style="{DynamicResource PrimaryButton}"/>
-                <Button x:Name="Passwords" Content="View Passwords" ToolTip="See temporary passwords created during this session." Style="{DynamicResource DeskButton}"/>
+                <Button x:Name="Passwords" Content="View Passwords" ToolTip="See temporary passwords created for the current batch." Style="{DynamicResource DeskButton}"/>
                 <Button x:Name="ExportResults" Content="Export Results" ToolTip="Save the preview and processing results as a CSV." Style="{DynamicResource DeskButton}"/>
                 <Button x:Name="ExportAudit" Content="Export Audit" ToolTip="Save a password-free audit report for this session." Style="{DynamicResource DeskButton}"/>
                 <Button x:Name="DisabledReport" Content="Disabled Accounts" ToolTip="Review and export disabled users by OU or container." Style="{DynamicResource DeskButton}"/>
@@ -1672,6 +1698,7 @@ $buttons.ImportCsv.Add_Click({
         $imported = @(Read-OnboardingCsv $dialog.FileName)
         if (-not $imported.Count) { throw 'The CSV has no user records.' }
         $script:rows = $imported
+        $script:passwords.Clear()
         Invoke-Preview
     } catch { [void](Show-AppMessage 'CSV import' $_.Exception.Message) }
 })
@@ -1691,6 +1718,7 @@ $buttons.ClearPreview.Add_Click({
     [void]$grid.CancelEdit([Windows.Controls.DataGridEditingUnit]::Cell)
     [void]$grid.CancelEdit([Windows.Controls.DataGridEditingUnit]::Row)
     $script:rows = @()
+    $script:passwords.Clear()
     $script:validated = $false
     Show-PreviewRows
     $status.Text = 'Preview cleared. Choose Import CSV to load another batch.'

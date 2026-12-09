@@ -7,7 +7,7 @@ Directory Desk is a Windows PowerShell desktop tool for onboarding users in on-p
 - Preview and edit rows, generate usernames, and assign a default or per-user organizational unit (OU).
 - Validate a batch and review the account creation plan before applying changes.
 - Create enabled or disabled accounts and require a password change at first sign-in.
-- View temporary passwords during the session and export results or an audit CSV.
+- View temporary passwords for the current batch and export results or an audit CSV.
 - Review disabled accounts by OU or container and export the selected view.
 
 ## Requirements
@@ -25,11 +25,13 @@ On supported Windows clients, install **RSAT: Active Directory Domain Services a
 
 ## Onboard users
 
+![Onboarding workflow from CSV preparation and validation through account creation and export](docs/onboarding-workflow.png)
+
 1. Open **Download CSV Template** and fill in the rows.
 2. Select **Import CSV**. Choose the default OU or assign an OU to individual rows.
 3. Select **Generate Usernames** if you left usernames blank, then select **Validate**.
 4. Check the rows you want to create, select **Create Accounts**, and confirm the plan.
-5. Use **View Passwords** to retrieve temporary passwords and **Export Audit** to save the outcome.
+5. Use **View Passwords** to retrieve temporary passwords and **Export Audit** to save the outcome. Clearing the preview or successfully importing a new CSV clears the temporary password list.
 
 ```csv
 FirstName,LastName,Username,Department,TargetOU
@@ -37,6 +39,10 @@ Harold,Clyde,hclyde,IT,"OU=New Hires,DC=example,DC=com"
 ```
 
 Only `FirstName` and `LastName` are required. A blank `TargetOU` uses the selected default OU. Use the default **Unique random password** mode for real accounts. The **Name initials** mode uses a predictable temporary password and is intended for lab use. Keep working CSVs, audit exports, and temporary passwords out of GitHub.
+
+## Review disabled accounts
+
+![Disabled accounts workflow showing how to open the report, choose an OU or container, and export the displayed users](docs/disabled-accounts-workflow.png)
 
 ## Build the installer
 
